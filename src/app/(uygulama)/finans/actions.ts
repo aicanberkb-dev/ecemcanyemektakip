@@ -947,6 +947,18 @@ export async function sgkKaydet(
   const supabase = await supabaseServer()
 
   if (tutar === 0) {
+    // Ödenmiş kalem siliniyorsa deftere düşen satır da gitsin
+    const { data: eski } = await supabase
+      .from('donemsel_giderler')
+      .select('gider_id')
+      .eq('tur', tur)
+      .eq('donem_yil', yil)
+      .eq('donem_ay', ay)
+      .is('hizmet_noktasi_id', null)
+      .maybeSingle()
+    const giderId = (eski as { gider_id: string | null } | null)?.gider_id
+    if (giderId) await supabase.from('gunluk_gider').delete().eq('id', giderId)
+
     const { error } = await supabase
       .from('donemsel_giderler')
       .delete()
@@ -1034,24 +1046,97 @@ export async function sgkAyaGizle(
   return { basari: gizle ? 'Kalem bu aydan çıkarıldı.' : 'Kalem geri eklendi.' }
 }
 
-/** Gideri ödendi işaretler ya da geri alır. */
+/**
+ * Gideri ödendi işaretler ya da geri alır.
+ *
+ * Ödendi derken aynı tutar günlük masraf defterine de yazılıyor — SGK da
+ * ödenen bir şey, defterde görünmeli. İşaret kalkınca o satır siliniyor.
+ */
 export async function giderOdemeDegistir(
   id: string,
   odemeTarihi: string | null,
 ): Promise<FinansDurumu> {
   const supabase = await supabaseServer()
+
+  const { data: mevcut } = await supabase
+    .from('donemsel_giderler')
+    .select('tur, tutar, donem_yil, donem_ay, gider_id')
+    .eq('id', id)
+    .maybeSingle()
+
+  const kayit = mevcut as {
+    tur: string
+    tutar: number | string
+    donem_yil: number
+    donem_ay: number
+    gider_id: string | null
+  } | null
+
+  // Geri alma: deftere düşen satır da gitsin
+  if (!odemeTarihi) {
+    if (kayit?.gider_id) await supabase.from('gunluk_gider').delete().eq('id', kayit.gider_id)
+    const { error } = await supabase
+      .from('donemsel_giderler')
+      .update({ odeme_tarihi: null, gider_id: null })
+      .eq('id', id)
+    if (error) return { hata: error.message }
+
+    tazele()
+    return { basari: 'Ödeme geri alındı; günlük masraftaki satır da silindi.' }
+  }
+
+  let giderId = kayit?.gider_id ?? null
+  const tutar = Number(kayit?.tutar ?? 0)
+
+  if (tutar > 0 && kayit) {
+    const yama = {
+      tarih: odemeTarihi,
+      tutar,
+      masraf_noktasi: kayit.tur,
+      aciklama: `${String(kayit.donem_ay).padStart(2, '0')}.${kayit.donem_yil} dönemi`,
+    }
+    // Eski satır varsa güncelleniyor, yoksa açılıyor: iki kez ödendi denince
+    // defterde iki satır birikmesin.
+    if (giderId) {
+      const { error } = await supabase.from('gunluk_gider').update(yama).eq('id', giderId)
+      if (error) return { hata: error.message }
+    } else {
+      const { data: yeni, error } = await supabase
+        .from('gunluk_gider')
+        .insert(yama)
+        .select('id')
+        .single()
+      if (error) return { hata: error.message }
+      giderId = (yeni as { id: string }).id
+    }
+  }
+
   const { error } = await supabase
     .from('donemsel_giderler')
-    .update({ odeme_tarihi: odemeTarihi })
+    .update({ odeme_tarihi: odemeTarihi, gider_id: giderId })
     .eq('id', id)
   if (error) return { hata: error.message }
 
   tazele()
-  return { basari: odemeTarihi ? 'Ödendi olarak işaretlendi.' : 'Ödeme geri alındı.' }
+  return {
+    basari: giderId
+      ? 'Ödendi olarak işaretlendi, günlük masrafa yazıldı.'
+      : 'Ödendi olarak işaretlendi.',
+  }
 }
 
 export async function giderSil(id: string): Promise<FinansDurumu> {
   const supabase = await supabaseServer()
+
+  // Ödenmişse deftere düşen satır da gitsin, ortada kalmasın
+  const { data: eski } = await supabase
+    .from('donemsel_giderler')
+    .select('gider_id')
+    .eq('id', id)
+    .maybeSingle()
+  const giderId = (eski as { gider_id: string | null } | null)?.gider_id
+  if (giderId) await supabase.from('gunluk_gider').delete().eq('id', giderId)
+
   const { error } = await supabase.from('donemsel_giderler').delete().eq('id', id)
   if (error) return { hata: error.message }
 
