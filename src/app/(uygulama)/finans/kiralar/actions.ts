@@ -510,7 +510,7 @@ export async function dekontKaydet(veri: {
     await supabase.from('kira_dekontlari').delete().eq('id', dekont.id)
     return {
       hata: hataBag.code === '23505'
-        ? 'Seçilen taksitlerden birinde zaten dekont var; önce onu kaldırın.'
+        ? 'Bu dekont seçilen taksitlerden birine zaten bağlı.'
         : hataBag.message,
     }
   }
