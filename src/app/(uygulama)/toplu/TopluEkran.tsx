@@ -8,6 +8,7 @@ import { AboneRozeti, Bakiye, OgrenciTipiRozeti } from '@/components/Rozetler'
 import { aramaEslesir } from '@/lib/arama'
 import { para, tarih as tarihBicim } from '@/lib/format'
 import { ogunAdi } from '@/lib/ogun'
+import { birinciSinifMi } from '@/lib/sinif'
 import { supabaseBrowser } from '@/lib/supabase/client'
 import type {
   AboneTipi,
@@ -57,6 +58,8 @@ export function TopluEkran({
   const [secili, setSecili] = useState<Set<string>>(new Set())
   const [arama, setArama] = useState('')
   const [sinif, setSinif] = useState('')
+  // 1. sınıfın yemeği şubesinden toplu alınır: listeyi kademeye indiren filtre
+  const [yalnizBirinci, setYalnizBirinci] = useState(false)
   const [kaydediliyor, setKaydediliyor] = useState(false)
   // Toplu girişte hata yapılabiliyor; aynı ekrandan geri alınabilmeli.
   const [mod, setMod] = useState<'ekle' | 'geri'>('ekle')
@@ -157,14 +160,19 @@ export function TopluEkran({
   const gosterilen = useMemo(() => {
     const t = arama.trim()
     return ogrenciler.filter((o) => {
+      if (yalnizBirinci && !birinciSinifMi(o.sinif)) return false
       if (sinif && o.sinif !== sinif) return false
       if (!t) return true
       return aramaEslesir(`${o.ad_soyad} ${o.ogrenci_no}`, t)
     })
-  }, [ogrenciler, arama, sinif])
+  }, [ogrenciler, arama, sinif, yalnizBirinci])
 
   // Ekleme modunda kaydı olmayanlar, geri alma modunda kaydı olanlar seçilebilir.
   const secilebilirMi = (o: TopluOgrenci) => (mod === 'ekle' ? !o.zaten_kayitli : o.zaten_kayitli)
+  // Düğmenin rakamı seçilecek öğrenci sayısını gösterir: moda göre değişiyor
+  const birinciSinifSayisi = ogrenciler.filter(
+    (o) => birinciSinifMi(o.sinif) && secilebilirMi(o),
+  ).length
   const gosterilenSecilebilir = gosterilen.filter(secilebilirMi)
   const hepsiSecili =
     gosterilenSecilebilir.length > 0 &&
@@ -177,6 +185,20 @@ export function TopluEkran({
       else yeni.add(id)
       return yeni
     })
+  }
+
+  /**
+   * 1. sınıfın yemeği sınıfından toplu alınıyor: tek tek işaretlemek yerine
+   * kademenin tamamı seçilir, gelmeyen varsa elle çıkarılır. Liste de aynı anda
+   * 1. sınıflara iniyor ki çıkarılacak öğrenci göz önünde olsun.
+   */
+  function birinciSiniflariSec() {
+    const hedef = ogrenciler.filter((o) => birinciSinifMi(o.sinif) && secilebilirMi(o))
+    setYalnizBirinci(true)
+    setSinif('')
+    setArama('')
+    setSecili(new Set(hedef.map((o) => o.student_id)))
+    setMesaj(null)
   }
 
   /** Listede görünen (filtreye uyan) seçilebilir öğrencilerin hepsini seç/bırak */
@@ -387,7 +409,11 @@ export function TopluEkran({
           <select
             id="sinif"
             value={sinif}
-            onChange={(e) => setSinif(e.target.value)}
+            onChange={(e) => {
+              setSinif(e.target.value)
+              // Şube seçilince kademe filtresi kalkar, yoksa liste boşalıyor
+              if (e.target.value) setYalnizBirinci(false)
+            }}
             className="girdi"
           >
             <option value="">Hepsi</option>
@@ -429,6 +455,25 @@ export function TopluEkran({
           <button type="button" onClick={tumunuDegistir} className="btn-ikincil">
             {hepsiSecili ? 'Seçimi kaldır' : 'Tümünü seç'}
           </button>
+          {birinciSinifSayisi > 0 && (
+            <button
+              type="button"
+              onClick={birinciSiniflariSec}
+              className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-800 hover:bg-rose-100"
+              title="1. sınıfların tamamını seçer, listeyi de 1. sınıflara indirir"
+            >
+              1. sınıfları seç ({birinciSinifSayisi})
+            </button>
+          )}
+          {yalnizBirinci && (
+            <button
+              type="button"
+              onClick={() => setYalnizBirinci(false)}
+              className="btn-ikincil !px-2 !py-1 text-xs"
+            >
+              Yalnız 1. sınıflar ✕
+            </button>
+          )}
           <span className="text-sm text-solgun">
             <strong className="text-metin">{secili.size}</strong> seçili
             {secili.size > 0 && (
