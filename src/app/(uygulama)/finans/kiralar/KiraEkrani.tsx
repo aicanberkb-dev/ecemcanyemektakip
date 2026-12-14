@@ -209,10 +209,17 @@ export function KiraEkrani({
     taksitler: Taksit[]
   } | null>(null)
 
-  // Taksit satırı → onu kapsayan dekont. Bir satırın tek dekontu olur.
-  const satirDekontu = useMemo(() => {
-    const m = new Map<string, Dekont>()
-    for (const d of dekontlar) for (const id of d.kiraIdleri) m.set(id, d)
+  // Taksit satırı → onu kapsayan dekontlar. Çoğu satırda tek dekont olur;
+  // taksit iki parçada ödendiyse (eksik tamamlama, düzeltme) ikinci dekont
+  // da aynı satıra bağlanabiliyor.
+  const satirDekontlari = useMemo(() => {
+    const m = new Map<string, Dekont[]>()
+    for (const d of dekontlar)
+      for (const id of d.kiraIdleri) {
+        const liste = m.get(id)
+        if (liste) liste.push(d)
+        else m.set(id, [d])
+      }
     return m
   }, [dekontlar])
 
@@ -428,7 +435,7 @@ export function KiraEkrani({
                             kaydet={kaydet}
                             odendi={odendi}
                             yay={yay}
-                            satirDekontu={satirDekontu}
+                            satirDekontlari={satirDekontlari}
                           />
                         ))}
                       </div>
@@ -464,7 +471,7 @@ export function KiraEkrani({
               kalem: s.kalem,
               sira: s.sira,
               tutar: Number(s.tutar),
-              dekontKodu: satirDekontu.get(s.id)?.kod ?? null,
+              dekontKodlari: (satirDekontlari.get(s.id) ?? []).map((d) => d.kod),
             }))}
         />
       )}
@@ -933,7 +940,7 @@ function Kutu({
   kaydet,
   odendi,
   yay,
-  satirDekontu,
+  satirDekontlari,
 }: {
   baslik: string
   taksitler: Taksit[]
@@ -958,7 +965,7 @@ function Kutu({
     yarimlar: number[],
   ) => void
   /** Kira satırı kimliğine göre o satırı kapsayan dekont */
-  satirDekontu: Map<string, Dekont>
+  satirDekontlari: Map<string, Dekont[]>
 }) {
   // Bütün kalemler kapalı açılır: dört kalem × beş birim açık olunca ekran
   // okunmuyordu. Başlıktaki özet zaten durumu söylüyor.
@@ -1076,28 +1083,30 @@ function Kutu({
                   className="girdi w-24 !py-1 text-xs"
                 />
 
-                {/* Dekont rozeti: aynı dekont birkaç taksiti kapsıyorsa
-                    hepsinde aynı kod görünür, kaç taksit olduğu yanında. */}
-                {(() => {
-                  const d = k ? satirDekontu.get(k.id) : undefined
-                  if (!d) return null
+                {/* Dekont rozetleri: aynı dekont birkaç taksiti kapsıyorsa
+                    hepsinde aynı kod görünür, kaç taksit olduğu yanında.
+                    Taksit iki parçada ödendiyse yan yana iki rozet çıkar. */}
+                {(k ? (satirDekontlari.get(k.id) ?? []) : []).map((d) => {
                   const etiket = `${d.kod} · ${d.kiraIdleri.length} taksit`
+                  const bicim =
+                    'rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-indigo-800'
                   return d.baglanti ? (
                     <a
+                      key={d.id}
                       href={d.baglanti}
                       target="_blank"
                       rel="noreferrer"
                       title={d.dosya_adi}
-                      className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-indigo-800 hover:bg-indigo-100"
+                      className={`${bicim} hover:bg-indigo-100`}
                     >
                       📎 {etiket}
                     </a>
                   ) : (
-                    <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-indigo-800">
+                    <span key={d.id} title={d.dosya_adi} className={bicim}>
                       📎 {etiket}
                     </span>
                   )
-                })()}
+                })}
 
                 <button
                   type="button"

@@ -45,27 +45,32 @@ export const GOKSU_TAKSITLERI: Taksit[] = [
   { sira: 10, ad: 'Haziran 2027', yarim: true, ayrac: 'Sözleşmenin son ayı · yarım taksit' },
 ]
 
+
 /**
- * AKBABA: 8,5 aylık yeni sözleşme, Aralık 2026 – Kasım 2027.
+ * AKBABA: yeni sözleşme Kasım 2026'da başlıyor.
  *
- * İlk üç taksit önceki sözleşmenin; yeni kira (19.723,50) dördüncü
- * taksitle, Aralık 2026'da başlıyor. Haziran–Ağustos tatil olduğu için
- * ödeme çıkmıyor, kalan aylar gelecek sezonun Eylül'ünden devam ediyor.
- * Sekiz tam ve bir yarım (Kasım 2027) taksit eder.
+ * Takvim ekimle açılıyor — eylül geçen sezonun sözleşmesiyle kapandı.
+ * Birinci taksit (Ekim 2026) hâlâ eski tabandan, 15.000'den yatıyor; yeni
+ * kira (19.723,50) ikinci taksitle, Kasım 2026'da devreye giriyor. Kasım ve
+ * Aralık eski tutardan ödenmişti, aradaki fark 14.12.2026'da tamamlandı —
+ * o yüzden bu iki taksitte iki dekont var.
+ *
+ * Haziran–Ağustos tatil olduğu için ödeme çıkmıyor, kalan aylar gelecek
+ * sezonun Eylül'ünden devam ediyor. On bir tam ve bir yarım taksit eder.
  */
 export const AKBABA_TAKSITLERI: Taksit[] = [
-  { sira: 1, ad: 'Eylül 2026', ayrac: 'Önceki sözleşme' },
-  { sira: 2, ad: 'Ekim 2026' },
-  { sira: 3, ad: 'Kasım 2026' },
-  { sira: 4, ad: 'Aralık 2026', ayrac: 'Yeni sözleşme · 8,5 ay · Aralık 2026 – Kasım 2027' },
-  { sira: 5, ad: 'Ocak 2027' },
-  { sira: 6, ad: 'Şubat 2027' },
-  { sira: 7, ad: 'Mart 2027' },
-  { sira: 8, ad: 'Nisan 2027' },
-  { sira: 9, ad: 'Mayıs 2027' },
-  { sira: 10, ad: 'Eylül 2027', ayrac: 'Yaz tatili atlandı · gelecek sezondan devam' },
-  { sira: 11, ad: 'Ekim 2027' },
-  { sira: 12, ad: 'Kasım 2027', yarim: true, ayrac: 'Sözleşmenin son ayı · yarım taksit' },
+  { sira: 1, ad: 'Ekim 2026', ayrac: 'Önceki sözleşme · eski taban 15.000' },
+  { sira: 2, ad: 'Kasım 2026', ayrac: 'Yeni sözleşme · Kasım 2026 itibarıyla · taban 19.723,50' },
+  { sira: 3, ad: 'Aralık 2026' },
+  { sira: 4, ad: 'Ocak 2027' },
+  { sira: 5, ad: 'Şubat 2027' },
+  { sira: 6, ad: 'Mart 2027' },
+  { sira: 7, ad: 'Nisan 2027' },
+  { sira: 8, ad: 'Mayıs 2027' },
+  { sira: 9, ad: 'Eylül 2027', ayrac: 'Yaz tatili atlandı · gelecek sezondan devam' },
+  { sira: 10, ad: 'Ekim 2027' },
+  { sira: 11, ad: 'Kasım 2027' },
+  { sira: 12, ad: 'Aralık 2027', yarim: true, ayrac: 'Sözleşmenin son ayı · yarım taksit' },
 ]
 
 /** Hesaplamanın yarıya ineceği taksitler */
