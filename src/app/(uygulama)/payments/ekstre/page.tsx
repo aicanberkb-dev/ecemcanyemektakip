@@ -107,6 +107,8 @@ async function aktarimGecmisi(okulId: string): Promise<AktarimKaydi[]> {
     eklenen: number
     atlanan: number
     mukerrer_atlanan: number
+    baglanmayan: number
+    baglanmayan_tutar: number | string
     toplam_tutar: number | string
     ekstre_bas: string | null
     ekstre_bit: string | null
@@ -158,6 +160,8 @@ async function aktarimGecmisi(okulId: string): Promise<AktarimKaydi[]> {
     eklenen: a.eklenen,
     atlanan: a.atlanan,
     mukerrerAtlanan: a.mukerrer_atlanan,
+    baglanmayan: a.baglanmayan,
+    baglanmayanTutar: Number(a.baglanmayan_tutar),
     toplamTutar: Number(a.toplam_tutar),
     kayitlar: islemler
       .filter((t) => t.ekstre_aktarim_id === a.id)

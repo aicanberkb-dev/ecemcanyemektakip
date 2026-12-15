@@ -243,6 +243,22 @@ export function EkstreEkrani({ ogrenciler }: { ogrenciler: OgrenciSecenegi[] }) 
   const toplam = aktarilacak.reduce((t, { i }) => t + dagitilanTutar(i), 0)
   const kalemSayisi = aktarilacak.reduce((t, { i }) => t + (secim.paylar[i]?.length ?? 0), 0)
   const eksik = satirlar.filter((s, i) => !s.zatenVar && !gecerliMi(i)).length
+
+  /**
+   * Aktarımdan sonra geride kalacak satırlar: daha önce aktarılmamış ama
+   * öğrenciye de bağlanmamış olanlar. Öğrenci seçilmemiş olabilir, kutucuğu
+   * işaretsiz bırakılmış olabilir, mükerrer uyarısı onaylanmamış olabilir —
+   * sonuç aynı, o paranın karşılığı sisteme girmiyor.
+   *
+   * Eskiden bunlar hiçbir yerde sayılmıyordu: sunucuya gitmedikleri için
+   * aktarım kaydı "atlanan: 0" yazıyordu ve ekstrede duran para sessizce
+   * düşüyordu.
+   */
+  const aktarilacakSira = new Set(aktarilacak.map(({ i }) => i))
+  const baglanmayanlar = satirlar
+    .map((s, i) => ({ s, i }))
+    .filter(({ s, i }) => !s.zatenVar && !aktarilacakSira.has(i))
+  const baglanmayanTutar = baglanmayanlar.reduce((t, { s }) => t + s.tutar, 0)
   const kismi = aktarilacak.filter(({ s, i }) => Math.abs(dagitilanTutar(i) - s.tutar) >= KURUS)
     .length
   const mukerrer = satirlar.filter((s) => s.zatenVar).length
@@ -270,6 +286,8 @@ export function EkstreEkrani({ ogrenciler }: { ogrenciler: OgrenciSecenegi[] }) 
         satirSayisi: satirlar.length,
         ekstreBas: tarihler[0],
         ekstreBit: tarihler[tarihler.length - 1],
+        baglanmayan: baglanmayanlar.length,
+        baglanmayanTutar,
       })
       setKayit(sonuc)
       if (sonuc.eklenen && sonuc.eklenen > 0) {
@@ -328,6 +346,33 @@ export function EkstreEkrani({ ogrenciler }: { ogrenciler: OgrenciSecenegi[] }) 
               Aktarılacak: <strong>{kalemSayisi}</strong> kayıt · <strong>{para(toplam)}</strong>
             </span>
           </div>
+
+          {/*
+            Ekstrede duran ama aktarılmayacak satırlar. Üstteki sayaç bunu bir
+            kelimeyle geçiyordu; para tutarı görünmediği için gözden kaçıyordu.
+            Satırları tek tek yazmak gerekiyor: açıklamaya bakmadan hangi
+            ailenin ödemesi olduğu anlaşılmıyor.
+          */}
+          {baglanmayanlar.length > 0 && (
+            <div className="kart border-l-4 border-l-red-500 p-4 text-sm">
+              <p className="font-semibold text-red-700">
+                {baglanmayanlar.length} satır aktarılmayacak · {para(baglanmayanTutar)}
+              </p>
+              <p className="mt-1 text-xs text-solgun">
+                Bu satırlar hiçbir öğrenciye bağlı değil. Aktarıma basarsan ekstrede kalırlar,
+                sisteme girmezler.
+              </p>
+              <ul className="mt-2 space-y-1">
+                {baglanmayanlar.map(({ s, i }) => (
+                  <li key={i} className="flex flex-wrap gap-x-3 text-xs">
+                    <span className="tabular-nums text-solgun">{s.tarih}</span>
+                    <span className="tabular-nums font-medium">{para(s.tutar)}</span>
+                    <span className="text-gray-700">{s.aciklama}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="kart overflow-x-auto">
             <table className="tablo">

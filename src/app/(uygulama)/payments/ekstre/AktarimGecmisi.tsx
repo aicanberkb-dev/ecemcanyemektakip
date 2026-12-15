@@ -13,6 +13,9 @@ export type AktarimKaydi = {
   eklenen: number
   atlanan: number
   mukerrerAtlanan: number
+  /** Okunduğu halde hiçbir öğrenciye bağlanmadığı için aktarılmayan satırlar */
+  baglanmayan: number
+  baglanmayanTutar: number
   toplamTutar: number
   kayitlar: { id: string; ogrenci: string; tarih: string; tutar: number }[]
 }
@@ -66,6 +69,12 @@ export function AktarimGecmisi({ kayitlar }: { kayitlar: AktarimKaydi[] }) {
               {a.atlanan > 0 && (
                 <span className="rozet bg-gray-100 text-gray-700">
                   {a.atlanan} daha önce aktarılmış
+                </span>
+              )}
+              {/* Düşen para: rozetlerin en dikkat çekeni olmalı */}
+              {a.baglanmayan > 0 && (
+                <span className="rozet bg-red-100 font-semibold text-red-800">
+                  {a.baglanmayan} satır bağlanmadı · {para(a.baglanmayanTutar)}
                 </span>
               )}
             </span>

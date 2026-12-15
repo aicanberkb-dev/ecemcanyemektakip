@@ -141,6 +141,8 @@ export type KayitDurumu = {
   atlanan?: number
   /** Aynı öğrenci/gün/tutar zaten kayıtlı olduğu için aktarılmayanlar */
   mukerrerAtlanan?: number
+  /** Hiçbir öğrenciye bağlanmadığı için aktarılmayan satırlar */
+  baglanmayan?: number
 }
 
 /** Aktarımın kaydına yazılacak dosya bilgisi */
@@ -151,6 +153,14 @@ export type AktarimBilgisi = {
   /** Dosyadaki en erken ve en geç hareket tarihi */
   ekstreBas: string
   ekstreBit: string
+  /**
+   * Okunan ama hiçbir öğrenciye bağlanmadığı için sunucuya hiç gelmeyen
+   * satırlar. Bunlar `girdiler` içinde yer almaz, dolayısıyla sunucu kendi
+   * başına sayamaz — ekran söylemezse aktarım kaydı "atlanan: 0" yazar ve
+   * düşen para hiçbir yerde görünmez.
+   */
+  baglanmayan: number
+  baglanmayanTutar: number
 }
 
 /**
@@ -221,6 +231,8 @@ export async function tahsilatlariKaydet(
         satir_sayisi: bilgi.satirSayisi,
         ekstre_bas: bilgi.ekstreBas,
         ekstre_bit: bilgi.ekstreBit,
+        baglanmayan: bilgi.baglanmayan,
+        baglanmayan_tutar: bilgi.baglanmayanTutar,
         aktaran_user_id: user?.id,
       })
       .select('id')
@@ -290,5 +302,13 @@ export async function tahsilatlariKaydet(
       `${mukerrerAtlanan} satır, aynı öğrenciye aynı gün aynı tutar zaten girildiği için atlandı.`,
     )
   }
-  return { basari: parcalar.join(' '), eklenen, atlanan, mukerrerAtlanan }
+  // Bağlanmayanlar en sonda ve açık açık: aktarım bittikten sonra ekranda
+  // kalan tek iz bu mesaj oluyor, düşen para orada görünmezse kaybolur.
+  const baglanmayan = bilgi?.baglanmayan ?? 0
+  if (baglanmayan > 0) {
+    parcalar.push(
+      `DİKKAT: ${baglanmayan} satır hiçbir öğrenciye bağlanmadı, toplam ${bilgi!.baglanmayanTutar.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺ aktarılmadı.`,
+    )
+  }
+  return { basari: parcalar.join(' '), eklenen, atlanan, mukerrerAtlanan, baglanmayan }
 }
