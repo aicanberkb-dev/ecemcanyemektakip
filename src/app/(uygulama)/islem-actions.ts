@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { aktifOkulId } from '@/lib/okul'
 import { supabaseServer } from '@/lib/supabase/server'
-import { bosNull, trSayi } from '@/lib/zod-tr'
+import { bosNull, trBoolean, trSayi } from '@/lib/zod-tr'
 
 export type IslemDurumu = {
   hata?: string
@@ -49,6 +49,12 @@ async function ogrenciOkuldaMi(studentId: string): Promise<boolean> {
 /**
  * Elle tahsilat girişi. Tahsilatın tutarı bir fiyat değil, alınan paradır —
  * bu yüzden elle girilir. islemi_yapan_user_id RLS gereği auth.uid() olmalı.
+ *
+ * `eksi` işaretliyse tutar bakiyeden düşülür: yanlış girilmiş bir ödemeyi
+ * geri almak ya da öğrenciyi bilerek borca düşürmek için. Bu bir iade
+ * değildir — iade kasadan çıkan gerçek paradır ve kendi işlem tipiyle
+ * ayrı durur (bkz. iadeIsle), yoksa "sezon boyunca ne kadar iade verdik"
+ * raporu bozulur.
  */
 export async function tahsilatEkle(
   _onceki: IslemDurumu,
@@ -63,6 +69,8 @@ export async function tahsilatEkle(
     odeme_yontemi: z.enum(['nakit', 'havale', 'kredi_karti'], {
       error: 'Ödeme yöntemi seçin.',
     }),
+    /** İşaretliyse tutar eksiye çevrilir */
+    eksi: trBoolean.optional(),
   })
 
   const sonuc = sema.safeParse(Object.fromEntries(formData.entries()))
@@ -78,8 +86,14 @@ export async function tahsilatEkle(
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum bulunamadı.' }
 
+  // Tutar her zaman artı girilir, işareti tik belirler: "-500" yazıp tiki de
+  // işaretleyen biri yanlışlıkla artı kayıt açmasın.
+  const { eksi, ...kayit } = sonuc.data
+  const tutar = eksi ? -Math.abs(kayit.tutar) : kayit.tutar
+
   const { error } = await supabase.from('transactions').insert({
-    ...sonuc.data,
+    ...kayit,
+    tutar,
     tip: 'tahsilat',
     islemi_yapan_user_id: user.id,
   })
@@ -99,7 +113,7 @@ export async function tahsilatEkle(
   revalidatePath('/reports/tahsilat')
   revalidatePath('/dashboard')
   return {
-    basari: 'Tahsilat kaydedildi.',
+    basari: eksi ? 'Eksi kayıt işlendi, bakiyeden düşüldü.' : 'Tahsilat kaydedildi.',
     zaman: Date.now(),
     yeniBakiye: bakiye ? Number(bakiye.kalan) : undefined,
   }

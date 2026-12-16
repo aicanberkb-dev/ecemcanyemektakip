@@ -39,6 +39,10 @@ export function IslemFormu({
   const bugun = useBugun()
   const [tarih, setTarih] = useBugunTarihi()
   const [tutar, setTutar] = useState('')
+  // Eksi kayıt: yanlış girilmiş bir ödemeyi geri almak ya da öğrenciyi
+  // bilerek borca düşürmek için. Varsayılan kapalı — her tahsilattan sonra
+  // da kapanıyor, bir sonraki ödeme yanlışlıkla eksiye yazılmasın.
+  const [eksi, setEksi] = useState(false)
   const [durum, gonder, bekliyor] = useActionState(tahsilatEkle, {} as IslemDurumu)
 
   // Geçmiş tahsilatlar burada tutuluyor: hem alttaki listeyi besliyor hem de
@@ -81,6 +85,7 @@ export function IslemFormu({
       setOgrenci({ ...ogrenci, kalan: durum.yeniBakiye })
     }
     setTutar('')
+    setEksi(false)
     // Her kayıttan sonra tarih yeniden bugün: elle değiştirilen tarih
     // sonraki tahsilata taşınmasın
     setTarih(bugun)
@@ -99,7 +104,9 @@ export function IslemFormu({
    * karşılaşılan durum tarihi değiştirmeyi unutmak.
    */
   function gondermedenOnce(e: React.FormEvent<HTMLFormElement>) {
-    if (ayniGun.length === 0) return
+    // Eksi kayıtta aynı güne ödeme bulunması beklenen durum: zaten çoğu zaman
+    // o günkü yanlış ödeme düzeltiliyor. Uyarı burada gürültü olur.
+    if (eksi || ayniGun.length === 0) return
     const toplam = ayniGun.reduce((t, k) => t + Number(k.tutar), 0)
     const onay = confirm(
       `${ogrenci?.ad_soyad ?? 'Bu öğrenci'} için ${tarihBicim(tarih)} tarihine zaten ` +
@@ -149,7 +156,7 @@ export function IslemFormu({
 
           <div>
             <label className="etiket" htmlFor="tutar">
-              Alınan Tutar (₺) *
+              {eksi ? 'Düşülecek Tutar (₺) *' : 'Alınan Tutar (₺) *'}
             </label>
             <input
               id="tutar"
@@ -158,11 +165,44 @@ export function IslemFormu({
               placeholder="0,00"
               value={tutar}
               onChange={(e) => setTutar(e.target.value)}
-              className="girdi"
+              className={`girdi ${eksi ? 'border-red-400 bg-red-50' : ''}`}
             />
             {durum.alanlar?.tutar && <p className="hata">{durum.alanlar.tutar}</p>}
+            {eksi && (
+              <p className="mt-1 text-xs font-medium text-red-700">
+                Tutarı artı girin, eksiye sistem çevirir
+              </p>
+            )}
           </div>
         </div>
+
+        {/*
+          Eksi kayıt tiki. Varsayılan kapalı ve her kayıttan sonra kapanıyor:
+          açık unutulursa bir sonraki gerçek tahsilat bakiyeden düşerdi.
+        */}
+        <label
+          className={`flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2.5 ${
+            eksi ? 'border-red-300 bg-red-50' : 'border-cizgi bg-white'
+          }`}
+        >
+          <input
+            type="checkbox"
+            name="eksi"
+            checked={eksi}
+            onChange={(e) => setEksi(e.target.checked)}
+            className="mt-0.5"
+          />
+          <span className="text-sm">
+            <span className={`font-semibold ${eksi ? 'text-red-800' : 'text-slate-800'}`}>
+              Eksi kayıt — bakiyeden düş
+            </span>
+            <span className="mt-0.5 block text-xs text-solgun">
+              Yanlış girilmiş bir ödemeyi geri almak ya da öğrenciyi borca düşürmek için.
+              Veliye elden para iadesi yapıldıysa bunu değil, öğrenci sayfasındaki
+              iade işlemini kullanın.
+            </span>
+          </span>
+        </label>
 
         <div>
           <label className="etiket">Ödeme Yöntemi *</label>
@@ -193,8 +233,11 @@ export function IslemFormu({
           </p>
         )}
 
-        <button className="btn-birincil" disabled={bekliyor || !ogrenci || !yontem}>
-          {bekliyor ? 'Kaydediliyor…' : 'Tahsilatı Kaydet'}
+        <button
+          className={eksi ? 'btn-birincil bg-red-600 hover:bg-red-700' : 'btn-birincil'}
+          disabled={bekliyor || !ogrenci || !yontem}
+        >
+          {bekliyor ? 'Kaydediliyor…' : eksi ? 'Eksi Kaydı İşle' : 'Tahsilatı Kaydet'}
         </button>
         {!yontem && ogrenci && (
           <p className="text-xs text-solgun">Kaydetmek için ödeme yöntemini seçin.</p>
