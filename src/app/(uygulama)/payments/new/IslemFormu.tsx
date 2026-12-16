@@ -189,7 +189,13 @@ export function IslemFormu({
             type="checkbox"
             name="eksi"
             checked={eksi}
-            onChange={(e) => setEksi(e.target.checked)}
+            onChange={(e) => {
+              setEksi(e.target.checked)
+              // Seçici gizlenince kendi iç durumunu kaybediyor; buradaki
+              // seçim kalsaydı tik geri kapatıldığında buton açık görünür
+              // ama forma ödeme yöntemi gitmezdi.
+              setYontem(null)
+            }}
             className="mt-0.5"
           />
           <span className="text-sm">
@@ -204,13 +210,20 @@ export function IslemFormu({
           </span>
         </label>
 
-        <div>
-          <label className="etiket">Ödeme Yöntemi *</label>
-          <OdemeYontemiSecici onSecim={setYontem} />
-          {durum.alanlar?.odeme_yontemi && (
-            <p className="hata">{durum.alanlar.odeme_yontemi}</p>
-          )}
-        </div>
+        {/*
+          Eksi kayıtta ödeme yöntemi sorulmuyor: ortada elden ya da havaleyle
+          alınan para yok, bakiye düzeltiliyor. Gerçek tahsilatta zorunluluk
+          aynen duruyor.
+        */}
+        {!eksi && (
+          <div>
+            <label className="etiket">Ödeme Yöntemi *</label>
+            <OdemeYontemiSecici onSecim={setYontem} />
+            {durum.alanlar?.odeme_yontemi && (
+              <p className="hata">{durum.alanlar.odeme_yontemi}</p>
+            )}
+          </div>
+        )}
 
         <div>
           <label className="etiket" htmlFor="aciklama">
@@ -235,11 +248,11 @@ export function IslemFormu({
 
         <button
           className={eksi ? 'btn-birincil bg-red-600 hover:bg-red-700' : 'btn-birincil'}
-          disabled={bekliyor || !ogrenci || !yontem}
+          disabled={bekliyor || !ogrenci || (!eksi && !yontem)}
         >
           {bekliyor ? 'Kaydediliyor…' : eksi ? 'Eksi Kaydı İşle' : 'Tahsilatı Kaydet'}
         </button>
-        {!yontem && ogrenci && (
+        {!eksi && !yontem && ogrenci && (
           <p className="text-xs text-solgun">Kaydetmek için ödeme yöntemini seçin.</p>
         )}
       </form>

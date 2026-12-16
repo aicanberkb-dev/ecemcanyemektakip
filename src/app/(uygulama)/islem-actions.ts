@@ -65,16 +65,19 @@ export async function tahsilatEkle(
     tarih: z.string().min(1, 'Tarih gerekli.'),
     tutar: trSayi({ min: 0.01 }),
     aciklama: bosNull,
-    // Zorunlu: tahsilatın nasıl alındığı seçilmeden kayıt açılamaz
-    odeme_yontemi: z.enum(['nakit', 'havale', 'kredi_karti'], {
-      error: 'Ödeme yöntemi seçin.',
-    }),
+    // Gerçek tahsilatta zorunlu: para alındıysa nasıl alındığı yazılmalı.
+    // Eksi kayıtta ortada alınan para yok, aşağıda muaf tutuluyor.
+    odeme_yontemi: z.enum(['nakit', 'havale', 'kredi_karti']).optional(),
     /** İşaretliyse tutar eksiye çevrilir */
     eksi: trBoolean.optional(),
   })
 
   const sonuc = sema.safeParse(Object.fromEntries(formData.entries()))
   if (!sonuc.success) return { alanlar: alanHatalari(sonuc.error) }
+
+  if (!sonuc.data.eksi && !sonuc.data.odeme_yontemi) {
+    return { alanlar: { odeme_yontemi: 'Ödeme yöntemi seçin.' } }
+  }
 
   if (!(await ogrenciOkuldaMi(sonuc.data.student_id))) {
     return { hata: 'Öğrenci seçili okulda bulunamadı.' }
