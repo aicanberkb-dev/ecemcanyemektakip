@@ -6,7 +6,7 @@ import { useMemo, useState, useTransition } from 'react'
 import { useBugun, useBugunTarihi } from '@/components/BugunSaglayici'
 import { para, tarih as tarihBicim } from '@/lib/format'
 
-import { defterKaydet, defterSil, type FinansDurumu } from '../actions'
+import { defterFirmaSil, defterKaydet, defterSil, type FinansDurumu } from '../actions'
 
 type Yon = 'arti' | 'eksi'
 
@@ -68,6 +68,19 @@ export function DefterEkrani({ satirlar }: { satirlar: DefterSatiri[] }) {
     }
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'tr'))
   }, [aralikta])
+
+  /**
+   * Firma başına defterdeki TOPLAM satır sayısı — tarih aralığından bağımsız.
+   *
+   * Özet tablosu aralıktaki satırları sayıyor ama "firmayı komple sil" bütün
+   * satırları siliyor. Onay kutusu bu sayıyı göstermezse kullanıcı aralıkta
+   * görünen 3 satırı siliyorum sanıp 40 satırı siler.
+   */
+  const firmaToplamAdet = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const s of satirlar) if (s.firma) m.set(s.firma, (m.get(s.firma) ?? 0) + 1)
+    return m
+  }, [satirlar])
 
   return (
     <div className="space-y-4">
@@ -176,6 +189,7 @@ export function DefterEkrani({ satirlar }: { satirlar: DefterSatiri[] }) {
                 <th className="text-right">Ödenen</th>
                 <th className="text-right">Kalan</th>
                 <th className="text-right">Satır</th>
+                <th />
               </tr>
             </thead>
             <tbody>
@@ -204,6 +218,21 @@ export function DefterEkrani({ satirlar }: { satirlar: DefterSatiri[] }) {
                     {para(o.arti - o.eksi)}
                   </td>
                   <td className="text-right tabular-nums text-solgun">{o.adet}</td>
+                  <td className="text-right whitespace-nowrap">
+                    <FirmaSil
+                      ad={ad}
+                      toplamAdet={firmaToplamAdet.get(ad) ?? o.adet}
+                      aralikAdet={o.adet}
+                      arti={o.arti}
+                      eksi={o.eksi}
+                      aralikVar={!!(bas || bit)}
+                      silindi={() => {
+                        // Silinen firma üstte seçiliyse süzgeç boş bir firmada
+                        // takılı kalmasın
+                        if (firma === ad) setFirma('')
+                      }}
+                    />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -216,6 +245,75 @@ export function DefterEkrani({ satirlar }: { satirlar: DefterSatiri[] }) {
         <Sutun yon="eksi" satirlar={eksiler} toplam={topla(eksiler)} secilenFirma={firma} />
       </div>
     </div>
+  )
+}
+
+/**
+ * Bir firmayı defterden komple kaldıran buton.
+ *
+ * Tek satır silmekten farklı: geri alınamayan toplu bir silme, o yüzden onay
+ * kutusu firmanın adını, kaç satır gideceğini ve iki tarafın toplamını yazıyor.
+ * Ekranda tarih aralığı seçiliyse aralık dışındaki satırların da gideceği ayrıca
+ * söyleniyor — tabloda 3 satır görüp 40 satır silen biri olmasın.
+ */
+function FirmaSil({
+  ad,
+  toplamAdet,
+  aralikAdet,
+  arti,
+  eksi,
+  aralikVar,
+  silindi,
+}: {
+  ad: string
+  toplamAdet: number
+  aralikAdet: number
+  arti: number
+  eksi: number
+  aralikVar: boolean
+  silindi: () => void
+}) {
+  const router = useRouter()
+  const [bekliyor, baslat] = useTransition()
+
+  function sor() {
+    const satirlar = [
+      `${ad} defterden komple silinsin mi?`,
+      '',
+      `${toplamAdet} satır silinecek.`,
+      `Alınan mal: ${para(arti)}`,
+      `Ödenen: ${para(eksi)}`,
+    ]
+    if (aralikVar && toplamAdet !== aralikAdet) {
+      satirlar.push(
+        '',
+        `DİKKAT: Tabloda seçili tarih aralığının ${aralikAdet} satırı görünüyor,` +
+          ` ama aralık dışındaki satırlar da dahil ${toplamAdet} satırın hepsi silinecek.`,
+      )
+    }
+    satirlar.push('', 'Bu işlem geri alınamaz.')
+    if (!confirm(satirlar.join('\n'))) return
+
+    baslat(async () => {
+      const sonuc = await defterFirmaSil(ad)
+      if (sonuc.hata) {
+        alert(sonuc.hata)
+        return
+      }
+      silindi()
+      router.refresh()
+    })
+  }
+
+  return (
+    <button
+      type="button"
+      className="text-xs text-red-600 hover:underline disabled:opacity-50"
+      disabled={bekliyor}
+      onClick={sor}
+    >
+      {bekliyor ? 'Siliniyor…' : 'Firmayı Sil'}
+    </button>
   )
 }
 

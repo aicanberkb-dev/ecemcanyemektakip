@@ -1165,6 +1165,11 @@ const artiEksiSemasi = z.object({
 const AE_DEFTERLERI = {
   arti_eksi: { yol: '/finans/arti-eksi', ad: 'Artı/Eksi defteri', nokta: 'ARTI/EKSİ' },
   cumhuriyet: { yol: '/finans/cumhuriyet', ad: 'Cumhuriyet defteri', nokta: 'CUMHURİYET' },
+  zafer_kart: {
+    yol: '/finans/zafer-kart',
+    ad: 'Zafer Abi Kart defteri',
+    nokta: 'ZAFER ABİ KART',
+  },
 } as const
 
 type AeDefteri = keyof typeof AE_DEFTERLERI
@@ -1289,9 +1294,32 @@ export async function cumhuriyetSil(id: string): Promise<FinansDurumu> {
   return aeSil('cumhuriyet', id)
 }
 
+export async function zaferKartKaydet(
+  id: string | null,
+  veri: Record<string, string>,
+): Promise<FinansDurumu> {
+  return aeKaydet('zafer_kart', id, veri)
+}
+
+export async function zaferKartSil(id: string): Promise<FinansDurumu> {
+  return aeSil('zafer_kart', id)
+}
+
 // ---------------------------------------------------------------------------
 // Günlük defter — alışverişler, günlük gelen nakit; firma bazlı
 // ---------------------------------------------------------------------------
+
+/**
+ * Defter değişince yenilenecek sayfalar.
+ *
+ * Ödenen satırlar `masraf_defteri` görünümü üzerinden Ekrem Günlük Masraf ve
+ * Para Akışı ekranlarında da görünüyor; tek sayfayı yenilemek yetmiyordu.
+ */
+function defterTazele() {
+  revalidatePath('/finans/defter')
+  revalidatePath('/finans/gider')
+  revalidatePath('/finans/para-akisi')
+}
 
 const defterSemasi = z.object({
   yon: z.enum(['arti', 'eksi']),
@@ -1317,7 +1345,7 @@ export async function defterKaydet(
     : await supabase.from('gunluk_defter').insert(sonuc.data)
   if (error) return { hata: error.message }
 
-  revalidatePath('/finans/defter')
+  defterTazele()
   return { basari: id ? 'Kaydedildi.' : 'Eklendi.' }
 }
 
@@ -1326,8 +1354,43 @@ export async function defterSil(id: string): Promise<FinansDurumu> {
   const { error } = await supabase.from('gunluk_defter').delete().eq('id', id)
   if (error) return { hata: error.message }
 
-  revalidatePath('/finans/defter')
+  defterTazele()
   return { basari: 'Silindi.' }
+}
+
+/**
+ * Bir firmanın defterdeki bütün satırlarını siler — "bu muhatabı komple kaldır".
+ *
+ * Ekranda tarih aralığı seçili olsa bile firmanın TÜM satırları gider. Ekran
+ * bunu kullanıcıya sayıyla söylüyor ki aralık dışında kalan satırlar sessizce
+ * gitmesin.
+ *
+ * Ödenen satırlar `masraf_defteri` görünümü üzerinden Ekrem Günlük Masraf
+ * listesinde de duruyor; görünüm olduğu için ayrıca temizlik gerekmiyor, satır
+ * gidince oradan da düşüyor.
+ */
+export async function defterFirmaSil(firma: string): Promise<FinansDurumu> {
+  // Boş ad bütün deftere eq('firma', '') ile dokunmasın. Firması boş satırlar
+  // (firma = null) buradan değil, tek tek silinir.
+  const ad = firma.replace(/\s+/g, ' ').trim().toLocaleUpperCase('tr')
+  if (!ad) return { hata: 'Firma seçilmedi.' }
+
+  const supabase = await supabaseServer()
+
+  // Önce say: kaç satırın gittiğini söyleyebilmek ve olmayan bir firmada
+  // "silindi" dememek için
+  const { count, error: sayimHatasi } = await supabase
+    .from('gunluk_defter')
+    .select('id', { count: 'exact', head: true })
+    .eq('firma', ad)
+  if (sayimHatasi) return { hata: sayimHatasi.message }
+  if (!count) return { hata: `${ad} adına defterde satır yok.` }
+
+  const { error } = await supabase.from('gunluk_defter').delete().eq('firma', ad)
+  if (error) return { hata: error.message }
+
+  defterTazele()
+  return { basari: `${ad} silindi — ${count} satır kaldırıldı.` }
 }
 
 // ---------------------------------------------------------------------------

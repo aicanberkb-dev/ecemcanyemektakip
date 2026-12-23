@@ -36,7 +36,11 @@ export type FaturaSatiri = {
 export const YERLER: { ad: string; turler: readonly GiderTuru[] }[] = [
   // Doğalgaz yalnızca yemekhanede; öbür yerlerde abonelik yok.
   // GÖKSU'da kantin ve yemekhane ayrı abone, kiralarda da ayrı birim.
-  { ad: 'GÖKSU KANTİN', turler: ['elektrik', 'su'] },
+  //
+  // Kantinin su aboneliği yok — su yalnızca yemekhane adına geliyor. Kutu
+  // açıkken boş duruyordu, her ay "burayı doldurmayı mı unuttum" sorusu
+  // çıkıyordu; o yüzden kaldırıldı.
+  { ad: 'GÖKSU KANTİN', turler: ['elektrik'] },
   { ad: 'GÖKSU YEMEKHANE', turler: ['elektrik', 'su'] },
   { ad: 'AKBABA', turler: ['elektrik', 'su'] },
   { ad: 'YEMEKHANE', turler: GIDER_TURLERI },

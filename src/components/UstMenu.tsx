@@ -33,6 +33,7 @@ const FINANS_ALT = [
   { yol: '/finans/maaslar', ad: 'Maaşlar' },
   { yol: '/finans/arti-eksi', ad: 'Artı / Eksi' },
   { yol: '/finans/cumhuriyet', ad: 'Cumhuriyet' },
+  { yol: '/finans/zafer-kart', ad: 'Zafer Abi Kart' },
   { yol: '/finans/defter', ad: 'Tedarikçi Girdi-Çıktı' },
   { yol: '/finans/ciro', ad: 'Günlük Ciro' },
   { yol: '/finans/gider', ad: 'Ekrem Günlük Masraf' },
